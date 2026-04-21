@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Australijskie Wordle</title>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: #121213;
+    color: white;
+    margin: 0;
+}
+
+h1 { margin: 15px; }
+
+#intro {
+    max-width: 800px;
+    margin: 10px auto;
+    padding: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+#classSelect button {
+    margin: 5px;
+    padding: 10px;
+    font-size: 16px;
+}
+
+.grid {
+    display: grid;
+    gap: 5px;
+    justify-content: center;
+    margin: 15px;
+}
+
+.cell {
+    width: 45px;
+    height: 45px;
+    border: 2px solid #3a3a3c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    text-transform: uppercase;
+}
+
+.correct { background: #538d4e; }
+.present { background: #b59f3b; }
+.wrong { background: #3a3a3c; }
+
+.keyboard button {
+    margin: 3px;
+    padding: 10px;
+    font-size: 14px;
+    width: 30px;
+}
+
+.big { width: 60px !important; }
+
+.hidden { display: none; }
+
+#score { font-size: 18px; }
+
+#endScreen {
+    display: none;
+    padding-top: 70px;
+}
+
+#endWord {
+    font-size: 22px;
+    margin-top: 15px;
+    color: #ffd700;
+}
+
+#endNote {
+    margin-top: 20px;
+    color: #ffd700;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🇦🇺 Australijskie Wordle</h1>
+
+<!-- 🔥 POPRAWIONE ZASADY -->
+<div id="intro">
+    <h2>🎮 MISJA AUSTRALIA STATION</h2>
+
+    <p><b>Jak grać:</b></p>
+    <p>🔹 Masz 6 prób, aby odgadnąć ukryte hasło.</p>
+    <p>🔹 Wpisuj słowo literka po literce i zatwierdź przyciskiem OK.</p>
+    <p>🔹 Po każdej próbie zobaczysz podpowiedzi:</p>
+
+    <p>🟩 zielony – litera jest dobra i na dobrym miejscu</p>
+    <p>🟨 żółty – litera jest w słowie, ale na złym miejscu</p>
+    <p>⬛ szary – litery nie ma w słowie</p>
+
+    <p><b>Cel misji:</b></p>
+    <p>🚁 Odkryj hasło, aby wysłać helikopter ratunkowy i uratować zwierzęta Australii.</p>
+</div>
+
+<div id="classSelect"></div>
+
+<div id="game" class="hidden">
+    <div id="score">Punkty: 0</div>
+    <div id="grid" class="grid"></div>
+    <div class="keyboard" id="keyboard"></div>
+</div>
+
+<div id="endScreen">
+    <div id="endTitle"></div>
+    <div id="endWord"></div>
+    <div id="endScore"></div>
+    <div id="endNote">👉 pokaż hasło osobie w stacji Australia</div>
+</div>
+
+<script>
+
+// 🎯 SŁOWA
+const words5 = ["KOALA","KANGUR","KRYKIET","KORALE","BAMBUS"];
+const words6 = [...words5, "SYDNEY","DARWIN"];
+const words7 = [...words6, "ULURU","DINGO"];
+
+const classes = ["5a","5b","5c","5d","5e","6a","6b","6c","6d","6e","7a","7b","7c","7d","7e"];
+
+const classSelect = document.getElementById("classSelect");
+const intro = document.getElementById("intro");
+const gameDiv = document.getElementById("game");
+const grid = document.getElementById("grid");
+const keyboard = document.getElementById("keyboard");
+const scoreDiv = document.getElementById("score");
+
+const endScreen = document.getElementById("endScreen");
+const endTitle = document.getElementById("endTitle");
+const endWord = document.getElementById("endWord");
+const endScore = document.getElementById("endScore");
+
+let word = "";
+let currentRow = 0;
+let currentCol = 0;
+let gridArr = [];
+let score = 0;
+let gameOver = false;
+
+let selectedClass = "";
+let classLocked = false;
+
+const maxAttempts = 6;
+
+classes.forEach(cls=>{
+    let btn=document.createElement("button");
+    btn.textContent=cls;
+    btn.onclick=()=>startGame(cls);
+    classSelect.appendChild(btn);
+});
+
+function getWordSet(cls){
+    if(cls.startsWith("5")) return words5;
+    if(cls.startsWith("6")) return words6;
+    if(cls.startsWith("7")) return words7;
+}
+
+function startGame(cls){
+
+    if(classLocked) return;
+
+    selectedClass = cls;
+    classLocked = true;
+
+    classSelect.style.pointerEvents = "none";
+    classSelect.style.opacity = "0.5";
+
+    intro.style.display = "none";
+
+    score = 0;
+    scoreDiv.textContent = "Punkty: 0";
+
+    const wordSet = getWordSet(cls);
+    word = wordSet[Math.floor(Math.random()*wordSet.length)];
+
+    grid.innerHTML = "";
+    gridArr = [];
+    currentRow = 0;
+    currentCol = 0;
+    gameOver = false;
+
+    endScreen.style.display = "none";
+    gameDiv.classList.remove("hidden");
+
+    grid.style.gridTemplateColumns = `repeat(${word.length}, 45px)`;
+
+    for(let i=0;i<maxAttempts;i++){
+        let row=[];
+        for(let j=0;j<word.length;j++){
+            let cell=document.createElement("div");
+            cell.className="cell";
+            grid.appendChild(cell);
+            row.push(cell);
+        }
+        gridArr.push(row);
+    }
+
+    createKeyboard();
+}
+
+function createKeyboard(){
+    keyboard.innerHTML="";
+    const letters="QWERTYUIOPASDFGHJKLZXCVBNM";
+
+    letters.split("").forEach(l=>{
+        let btn=document.createElement("button");
+        btn.textContent=l;
+        btn.onclick=()=>inputLetter(l);
+        keyboard.appendChild(btn);
+    });
+
+    let enter=document.createElement("button");
+    enter.textContent="OK";
+    enter.classList.add("big");
+    enter.onclick=checkWord;
+    keyboard.appendChild(enter);
+
+    let del=document.createElement("button");
+    del.textContent="←";
+    del.classList.add("big");
+    del.onclick=deleteLetter;
+    keyboard.appendChild(del);
+}
+
+function inputLetter(letter){
+    if(gameOver) return;
+
+    if(currentCol < word.length){
+        gridArr[currentRow][currentCol].textContent = letter;
+        currentCol++;
+    }
+}
+
+function deleteLetter(){
+    if(currentCol > 0){
+        currentCol--;
+        gridArr[currentRow][currentCol].textContent = "";
+    }
+}
+
+function addScore(correctCount, win){
+    if(win){
+        score += 3;
+    } else if(correctCount >= 3){
+        score += 2;
+    } else if(correctCount === 2){
+        score += 1;
+    }
+
+    scoreDiv.textContent = "Punkty: " + score;
+}
+
+function checkWord(){
+    if(currentCol < word.length) return;
+
+    let guess = "";
+    for(let i=0;i<word.length;i++){
+        guess += gridArr[currentRow][i].textContent;
+    }
+
+    let correctCount = 0;
+
+    for(let i=0;i<word.length;i++){
+        let cell = gridArr[currentRow][i];
+
+        if(guess[i] === word[i]){
+            cell.classList.add("correct");
+            correctCount++;
+        } else if(word.includes(guess[i])){
+            cell.classList.add("present");
+        } else {
+            cell.classList.add("wrong");
+        }
+    }
+
+    if(guess === word){
+        addScore(correctCount, true);
+        endGame(true);
+        return;
+    }
+
+    addScore(correctCount, false);
+
+    currentRow++;
+    currentCol = 0;
+
+    if(currentRow === maxAttempts){
+        endGame(false);
+    }
+}
+
+function endGame(win){
+    gameOver = true;
+
+    gameDiv.classList.add("hidden");
+    endScreen.style.display = "block";
+
+    endTitle.textContent = win ? "🎉 MISJA UDANA!" : "😢 MISJA NIEUDANA";
+    endWord.textContent = "POPRAWNE HASŁO: " + word;
+    endScore.textContent = "KLASA: " + selectedClass + " | PUNKTY: " + score;
+}
+
+</script>
+
+</body>
+</html>
